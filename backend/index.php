@@ -1,4 +1,3 @@
 <?php
-    echo "<script>window.open('login.php', '_self');</script>";
-    exit();
-?>
+header('Location: login.php');
+exit;

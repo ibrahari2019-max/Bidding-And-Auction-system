@@ -1,0 +1,43 @@
+<div id="preloader" aria-hidden="true">
+  <div class="loader-track"><div class="loader-bar"></div></div>
+</div>
+
+<header class="app-topbar">
+  <div class="app-topbar-inner">
+    <a class="brand-wordmark" href="/backend/dashboard.php">
+      <img src="../images/logo/icon.png" alt="AuctionHub Admin" />
+      <span>AuctionHub</span>
+    </a>
+
+    <nav class="topbar-nav" aria-label="Admin navigation">
+      <a href="/backend/dashboard.php" class="topbar-link <%= activeNav === 'dashboard' ? 'is-active' : '' %>">Dashboard</a>
+      <a href="/backend/categories.php" class="topbar-link <%= activeNav === 'categories' ? 'is-active' : '' %>">Categories</a>
+      <a href="/backend/products.php" class="topbar-link <%= activeNav === 'products' ? 'is-active' : '' %>">Products</a>
+      <a href="/backend/bidding.php" class="topbar-link <%= activeNav === 'bidding' ? 'is-active' : '' %>">Bidding</a>
+      <a href="/backend/users.php" class="topbar-link <%= activeNav === 'users' ? 'is-active' : '' %>">Users</a>
+    </nav>
+
+    <div class="topbar-actions">
+      <a href="/backend/profile.php" class="topbar-user" title="Admin Profile">
+        <img src="<%= adminAvatar %>" alt="<%= admin.username %>" class="topbar-avatar" onerror="this.src='../images/faces/face28.png'" />
+        <span class="topbar-user-name"><%= admin.username %></span>
+      </a>
+      <a href="/backend/logout.php" class="btn-signout" aria-label="Sign out">
+        <i class="mdi mdi-logout" aria-hidden="true"></i>
+        <span>Sign Out</span>
+      </a>
+      <button type="button" class="mobile-nav-toggle" id="mobileNavToggle" aria-expanded="false" aria-label="Toggle admin menu">
+        <i class="mdi mdi-menu" aria-hidden="true"></i>
+      </button>
+    </div>
+  </div>
+
+  <nav class="mobile-drawer" id="mobileNavDrawer" aria-label="Mobile admin navigation">
+    <a href="/backend/dashboard.php" class="topbar-link <%= activeNav === 'dashboard' ? 'is-active' : '' %>">Dashboard</a>
+    <a href="/backend/categories.php" class="topbar-link <%= activeNav === 'categories' ? 'is-active' : '' %>">Categories</a>
+    <a href="/backend/products.php" class="topbar-link <%= activeNav === 'products' ? 'is-active' : '' %>">Products</a>
+    <a href="/backend/bidding.php" class="topbar-link <%= activeNav === 'bidding' ? 'is-active' : '' %>">Bidding</a>
+    <a href="/backend/users.php" class="topbar-link <%= activeNav === 'users' ? 'is-active' : '' %>">Users</a>
+    <a href="/backend/profile.php" class="topbar-link <%= activeNav === 'profile' ? 'is-active' : '' %>">Profile</a>
+  </nav>
+</header>

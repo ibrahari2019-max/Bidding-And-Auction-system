@@ -1,162 +1,150 @@
-<?php include "include/server.php"; ?>
+<?php
+require_once __DIR__ . '/include/server.php';
 
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup'])) {
+    $fullname = trim($_POST['fullname'] ?? '');
+    $email = trim($_POST['email'] ?? '');
+    $username = trim($_POST['username'] ?? '');
+    $phone = trim($_POST['phone'] ?? '');
+    $password = trim($_POST['password'] ?? '');
+    $confirm_password = trim($_POST['confirm_password'] ?? '');
+
+    if ($fullname === '' || $email === '' || $username === '' || $phone === '' || $password === '') {
+        header('Location: signup.php?msg=missing_fields');
+        exit;
+    }
+
+    if ($password !== $confirm_password) {
+        header('Location: signup.php?msg=password_mismatch');
+        exit;
+    }
+
+    if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        header('Location: signup.php?msg=invalid_email');
+        exit;
+    }
+
+    $check_stmt = mysqli_prepare($conn, 'SELECT id FROM users WHERE LOWER(email) = LOWER(?) LIMIT 1');
+    mysqli_stmt_bind_param($check_stmt, 's', $email);
+    mysqli_stmt_execute($check_stmt);
+    $check_res = mysqli_stmt_get_result($check_stmt);
+    $exists = $check_res && mysqli_fetch_assoc($check_res);
+    mysqli_stmt_close($check_stmt);
+
+    if ($exists) {
+        header('Location: signup.php?msg=exists');
+        exit;
+    }
+
+    $hashed = password_hash($password, PASSWORD_BCRYPT);
+    $ins_stmt = mysqli_prepare($conn, 'INSERT INTO users (fullname, email, phone, username, password) VALUES (?, ?, ?, ?, ?)');
+    mysqli_stmt_bind_param($ins_stmt, 'sssss', $fullname, $email, $phone, $username, $hashed);
+    $ok = mysqli_stmt_execute($ins_stmt);
+    mysqli_stmt_close($ins_stmt);
+
+    if ($ok) {
+        header('Location: login.php?msg=success');
+        exit;
+    }
+    header('Location: signup.php?msg=error');
+    exit;
+}
+
+$msg = $_GET['msg'] ?? null;
+$asset_prefix = '';
+?>
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
-  <!-- Required meta tags -->
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
-  <title>Create account</title>
-  
-  <!-- Bootstrap CSS -->
-  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
-  
-  <!-- Icons (optional) -->
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
-  <link rel="stylesheet" href="iziToast/css/iziToast.min.css">
-  <script src="iziToast/js/iziToast.min.js"></script>
-
-  <style>
-    body {
-      background: #f8f9fa;
-      height: 100vh;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
-    .login-card {
-      max-width: 60%;
-      width: 100%;
-      padding: 2rem;
-      border-radius: 1rem;
-      box-shadow: 0 4px 20px rgba(0,0,0,0.1);
-      background: #fff;
-    }
-    .brand-logo img {
-      max-width: 120px;
-      margin-bottom: 1rem;
-    }
-  </style>
+  <title>Create Account — AuctionHub</title>
+  <?php include __DIR__ . '/include/head-2026.php'; ?>
 </head>
+<body class="ui-2026">
 
-<body>
-  
-<?php if (isset($_GET['msg']) && $_GET['msg'] === "exists") { ?>
-  <script>
-    iziToast.warning({
-      title: 'Warning',
-      message: 'User already exists!',
-      position: 'topRight'
-    });
-  </script>
+<?php if ($msg === 'exists'): ?>
+  <script>iziToast.warning({ title: 'Warning', message: 'User already exists!', position: 'topRight' });</script>
+<?php elseif ($msg === 'error'): ?>
+  <script>iziToast.error({ title: 'Error', message: 'An error occurred!', position: 'topRight' });</script>
+<?php elseif ($msg === 'password_mismatch'): ?>
+  <script>iziToast.warning({ title: 'Warning', message: "Passwords didn't match!", position: 'topRight' });</script>
+<?php elseif ($msg === 'missing_fields'): ?>
+  <script>iziToast.warning({ title: 'Warning', message: 'Please fill in all fields!', position: 'topRight' });</script>
+<?php elseif ($msg === 'invalid_email'): ?>
+  <script>iziToast.warning({ title: 'Warning', message: 'Email is invalid', position: 'topRight' });</script>
+<?php endif; ?>
 
-<?php } elseif (isset($_GET['msg']) && $_GET['msg'] === "error") { ?>
-  <script>
-    iziToast.error({
-      title: 'Error',
-      message: 'An error occurred!',
-      position: 'topRight'
-    });
-  </script>
-
-<?php } elseif (isset($_GET['msg']) && $_GET['msg'] === "password_mismatch") { ?>
-  <script>
-    iziToast.warning({
-      title: 'Warning',
-      message: 'Password didn\'t match!',
-      position: 'topRight'
-    });
-  </script>
-
-<?php } elseif (isset($_GET['msg']) && $_GET['msg'] === "missing_fields") { ?>
-  <script>
-    iziToast.warning({
-      title: 'Warning',
-      message: 'Please fill in all fields!',
-      position: 'topRight'
-    });
-  </script>
-
-
-<?php } elseif (isset($_GET['msg']) && $_GET['msg'] === "invalid_email") { ?>
-  <script>
-    iziToast.warning({
-      title: 'Warning',
-      message: 'Email is invalid',
-      position: 'topRight'
-    });
-  </script>
-<?php } ?>
-  <div class="login-card">
-    <div class="text-center brand-logo">
-      <img src="images/logo/icon.png" alt="logo" style="width:50%">
-    </div>
-    <h4 class="text-center mb-4">Create an account</h4>
-
-    <form method="POST">
-      <div class="row">
-        <div class="col-md-6">
-          <!-- fullname -->
-          <div class="mb-3">
-            <label for="fullname" class="form-label">Fullname</label>
-            <input type="text" class="form-control" id="fullname" name="fullname" placeholder="Enter fullname">
-          </div>
-        </div>
-
-        <div class="col-md-6">
-          <!-- email -->
-          <div class="mb-3">
-            <label for="email" class="form-label">Email</label>
-            <input type="email" class="form-control" id="email" name="email" placeholder="Enter email">
-          </div>
-        </div>
-
-        <div class="col-md-6">
-          <!-- username -->
-          <div class="mb-3">
-            <label for="username" class="form-label">Username</label>
-            <input type="text" class="form-control" id="username" name="username" placeholder="Enter username">
-          </div>
-        </div>
-
-        <div class="col-md-6">
-          <!-- phone -->
-          <div class="mb-3">
-            <label for="phone" class="form-label">Phone number</label>
-            <input type="tel" class="form-control" id="phone" name="phone" placeholder="Enter phone number">
-          </div>
-        </div>
-
-        <div class="col-md-6">
-          <!-- password -->
-          <div class="mb-3">
-            <label for="password" class="form-label">Password</label>
-            <input type="password" class="form-control" id="password" placeholder="Enter password" name="password">
-          </div>
-        </div>
-
-
-        <div class="col-md-6">
-          <!-- Confirm password -->
-          <div class="mb-3">
-            <label for="confirm-password" class="form-label">Confirm Password</label>
-            <input type="password" class="form-control" id="confirm-password" placeholder="Confirm password" name="confirm_password">
-          </div>
-        </div>
+  <main class="auth-viewport">
+    <section class="auth-visual-pane" aria-hidden="true">
+      <div class="auth-ambient-mesh"></div>
+      <div class="brand-wordmark" style="color: #ffffff; position: relative; z-index: 2;">
+        <img src="images/logo/icon.png" alt="AuctionHub" style="filter: brightness(0) invert(1);" />
+        <span>AuctionHub</span>
       </div>
 
-      <div class="text-center">
-        <button type="submit" class="btn btn-primary form-control" name="signup">Sign Up</button>
+      <div class="auth-visual-content reveal-panel">
+        <h1 class="auth-visual-title">Join verified live auctions in minutes.</h1>
+        <p class="auth-visual-copy">
+          Create your bidder profile to participate in active listings, track your leading offers, and win exclusive items.
+        </p>
       </div>
 
-      <div class="mt-3">
-        <p>Already have an account? <a href="login.php">Login here</a></p>
-      </div>
-    </form>
-  </div>
+      <p style="position: relative; z-index: 2; color: #94a3b8; font-size: 0.85rem; margin: 0;">
+        Instant Registration &middot; Secure Bidding History
+      </p>
+    </section>
 
-  <!-- Bootstrap JS -->
+    <section class="auth-form-pane">
+      <div class="auth-card is-wide reveal-panel">
+        <div class="mb-4">
+          <a href="login.php" class="brand-wordmark mb-3">
+            <img src="images/logo/icon.png" alt="AuctionHub" />
+            <span>AuctionHub</span>
+          </a>
+          <h2 class="h3 fw-bold mb-1">Create an account</h2>
+          <p class="text-muted mb-0" style="font-size: 0.92rem;">Enter your details to start bidding.</p>
+        </div>
+
+        <form method="POST" action="signup.php">
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label for="fullname" class="form-label-2026">Full Name</label>
+              <input type="text" class="form-control-2026" id="fullname" name="fullname" placeholder="Jane Doe" required>
+            </div>
+            <div class="col-md-6">
+              <label for="email" class="form-label-2026">Email</label>
+              <input type="email" class="form-control-2026" id="email" name="email" placeholder="you@example.com" required>
+            </div>
+            <div class="col-md-6">
+              <label for="username" class="form-label-2026">Username</label>
+              <input type="text" class="form-control-2026" id="username" name="username" placeholder="janedoe" required>
+            </div>
+            <div class="col-md-6">
+              <label for="phone" class="form-label-2026">Phone Number</label>
+              <input type="tel" class="form-control-2026" id="phone" name="phone" placeholder="+1 555-0100" required>
+            </div>
+            <div class="col-md-6">
+              <label for="password" class="form-label-2026">Password</label>
+              <input type="password" class="form-control-2026" id="password" name="password" placeholder="Create password" required>
+            </div>
+            <div class="col-md-6">
+              <label for="confirm-password" class="form-label-2026">Confirm Password</label>
+              <input type="password" class="form-control-2026" id="confirm-password" name="confirm_password" placeholder="Confirm password" required>
+            </div>
+          </div>
+
+          <button type="submit" class="btn-primary-2026 w-100 mt-4" name="signup">
+            <span>Create Account</span>
+            <i class="mdi mdi-arrow-right btn-arrow" aria-hidden="true"></i>
+          </button>
+
+          <div class="mt-4 pt-3 text-center" style="border-top: 1px solid var(--border-hairline); font-size: 0.88rem;">
+            <span class="text-muted">Already have an account? <a href="login.php" class="fw-semibold text-decoration-none" style="color: var(--accent);">Login here</a></span>
+          </div>
+        </form>
+      </div>
+    </section>
+  </main>
+
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
 </body>
 </html>

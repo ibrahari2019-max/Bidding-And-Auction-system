@@ -1,27 +1,19 @@
 <?php
-include '../include/db_connection.php'; // your db connection file
+require_once __DIR__ . '/../include/server.php';
 
-if (isset($_GET['id'])) {
-    $id = intval($_GET['id']);
+require_admin_session($conn);
 
-    // Optional: Check if category exists
-    $check = "SELECT * FROM categories WHERE id = $id";
-    $res = mysqli_query($dbcon, $check);
-    if (mysqli_num_rows($res) > 0) {
-        // Delete category
-        $delete = "DELETE FROM categories WHERE id = $id";
-        if (mysqli_query($dbcon, $delete)) {
-            echo "<script>window.location.href = 'categories.php?msg=deleted';</script>";
-            exit();
-        } else {
-            echo "Error deleting category: " . mysqli_error($dbcon);
-        }
-    } else {
-        echo "<script>window.location.href = 'categories.php?msg=notfound';</script>";
-        exit();
-    }
-} else {
-    echo "<script>window.location.href = 'categories.php';</script>";
-    exit();
+$id = (int)($_GET['id'] ?? 0);
+if ($id <= 0) {
+    header('Location: categories.php?msg=notfound');
+    exit;
 }
-?>
+
+$del = mysqli_prepare($conn, 'DELETE FROM categories WHERE id = ?');
+mysqli_stmt_bind_param($del, 'i', $id);
+mysqli_stmt_execute($del);
+$affected = mysqli_stmt_affected_rows($del);
+mysqli_stmt_close($del);
+
+header('Location: categories.php?msg=' . ($affected > 0 ? 'deleted' : 'notfound'));
+exit;

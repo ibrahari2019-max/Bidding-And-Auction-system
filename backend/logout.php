@@ -1,28 +1,7 @@
-<?php  
-session_start(); 
-$f=0;
-if (isset($_SESSION["username"]) || isset($_SESSION["email"])) {
-    $f = 1;
-} else {
-    $f = 0;
-}
-session_destroy(); 
+<?php
+require_once __DIR__ . '/../include/server.php';
 
- if($f==0)
- {
-?>
-<script>
-window.location="login.php";
-</script>
-<?php
-}
-if($f==1)
- {
-?>
-<script>
-window.location="dashboard.php";
-</script>
-<?php
-}
-  exit;
-?>
+unset($_SESSION['admin_email']);
+session_write_close();
+header('Location: login.php?logged_out=1');
+exit;

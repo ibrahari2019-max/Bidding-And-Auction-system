@@ -1,290 +1,215 @@
-<?php include "../include/server.php"; ?>
+<?php
+require_once __DIR__ . '/../include/server.php';
+
+$user = get_current_user_row($conn);
+$msg = $_GET['msg'] ?? null;
+$bid_amount = $_GET['bid'] ?? null;
+
+$sql = "SELECT p.*, c.name AS category_name
+        FROM products p
+        LEFT JOIN categories c ON c.id = p.category_id
+        WHERE p.deadline > NOW()
+        ORDER BY p.id DESC";
+$res = mysqli_query($conn, $sql);
+$products = [];
+$categories_map = [];
+
+if ($res) {
+    while ($row = mysqli_fetch_assoc($res)) {
+        $highest = get_highest_bid_for_product($conn, $row['id']);
+        $row['display_price'] = $highest ? $highest['bid_price'] : $row['price'];
+        $cat = $row['category_name'] ?: 'Uncategorized';
+        $row['category_name'] = $cat;
+        $categories_map[$cat] = true;
+        $products[] = $row;
+    }
+}
+$category_list = array_keys($categories_map);
+
+$asset_prefix = '../';
+$active_nav = 'bidding';
+$display_name = $user ? $user['fullname'] : null;
+?>
 <!DOCTYPE html>
 <html lang="en">
   <head>
-    <!-- Required meta tags -->
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
-    <title>Bidding</title>
-    <!-- base:css -->
-    <link rel="stylesheet" href="../vendors/mdi/css/materialdesignicons.min.css">
-    <link rel="stylesheet" href="../vendors/base/vendor.bundle.base.css">
-    <!-- endinject -->
-    <!-- inject:css -->
-    <link rel="stylesheet" href="../css/style.css">
-    <!-- endinject -->
-    <link rel="shortcut icon" href="../images/favicon.png" />
-
-    <!-- Mobile submenu visibility helper -->
-    <style>
-      @media (max-width: 991.98px){
-        .bottom-navbar .submenu{ display:none; }
-        .bottom-navbar .submenu.show{ display:block; }
-      }
-    </style>  
-    <style>
-      /* Preloader styles */
-      #preloader {
-        position: fixed;
-        left: 0;
-        top: 0;
-        width: 100%;
-        height: 100%;
-        z-index: 9999;
-        background-color: #fff;
-        display: flex;
-        justify-content: center;
-        align-items: center;
-      }
-      .spinner-border {
-        width: 3rem;
-        height: 3rem;
-        color: #007bff;
-      }
-    </style>
+    <title>Live Auctions — AuctionHub</title>
+    <?php include __DIR__ . '/../include/head-2026.php'; ?>
   </head>
-  <body>
-    <!-- Preloader -->
-    <div id="preloader">
-      <div class="spinner-border" role="status">
-        <span class="visually-hidden">Loading...</span>
+  <body class="ui-2026">
+    <?php if ($msg === 'bid_success'): ?>
+      <script>
+        iziToast.success({
+          title: 'Bid Recorded',
+          message: 'Your bid of $<?= e($bid_amount) ?> has been recorded successfully!',
+          position: 'topRight'
+        });
+      </script>
+    <?php endif; ?>
+
+    <?php include __DIR__ . '/../include/user-nav.php'; ?>
+
+    <main class="page-shell">
+      <div class="page-header reveal-panel">
+        <div>
+          <p class="page-kicker">Marketplace &middot; Active Listings</p>
+          <h1 class="page-title">
+            <?= $user ? 'Welcome back, ' . e($user['fullname']) : 'Active Auctions' ?>
+          </h1>
+          <p class="page-subtitle">Browse open listings, monitor remaining time, and place competitive offers.</p>
+        </div>
+        <a href="products.php" class="btn-secondary-2026">
+          <i class="mdi mdi-trophy-outline" aria-hidden="true"></i>
+          <span>View My Leading Bids</span>
+        </a>
       </div>
-    </div>
-    
-    <div class="container-scroller">
-				
-		<!-- Navbar -->
-    <div class="horizontal-menu">
-      <nav class="navbar top-navbar col-lg-12 col-12 p-0">
-        <div class="container-fluid">
-          <div class="navbar-menu-wrapper d-flex align-items-center justify-content-between">
-            <ul class="navbar-nav navbar-nav-left">
-              <li class="nav-item nav-search d-none d-lg-block ms-3">
-                <div class="input-group">
-                    <div class="input-group-prepend">
-                      <span class="input-group-text" id="search">
-                        <i class="mdi mdi-magnify"></i>
-                      </span>
-                    </div>
-                    <input type="text" class="form-control" placeholder="search" aria-label="search" aria-describedby="search">
-                </div>
-              </li>	
-            </ul>
-            <div class="text-center navbar-brand-wrapper d-flex align-items-center justify-content-center">
-                <a class="navbar-brand brand-logo" href="dashboard.php"><img src="../images/logo/logo.png" alt="logo"/></a>
-                <a class="navbar-brand brand-logo-mini" href="dashboard.php"><img src="../images/logo-mini.svg" alt="logo"/></a>
-            </div>
-            <ul class="navbar-nav navbar-nav-right">
-                <li class="nav-item nav-profile dropdown">
-                  <a class="nav-link" href="#">
-                    <!-- <span class="nav-profile-name">Abu Bilal</span> -->
-                    <img src="../images/faces/face.webp" alt="profile"/>
-                  </a>
-                </li>
 
-                
-            <div>
-                <a href="logout.php" class="nav-link btn"><i class="mdi mdi-power" style="font-size: xx-large;"></i></a>
-            </div>
-
-            </ul>
-            <button class="navbar-toggler navbar-toggler-right d-lg-none align-self-center" type="button" data-toggle="horizontal-menu-toggle">
-              <span class="mdi mdi-menu"></span>
-            </button>
-          </div>
+      <div class="catalog-toolbar reveal-panel">
+        <div class="filter-segments" role="tablist" aria-label="Filter auctions by category">
+          <button type="button" class="filter-tab is-active" data-category="all">All (<?= count($products) ?>)</button>
+          <?php foreach ($category_list as $cat): ?>
+            <button type="button" class="filter-tab" data-category="<?= e(strtolower($cat)) ?>"><?= e($cat) ?></button>
+          <?php endforeach; ?>
         </div>
-      </nav>
-      <nav class="bottom-navbar">
-        <div class="container">
-          <ul class="nav page-navigation">
-            <li class="nav-item active">
-              <a href="dashboard.php" class="nav-link active">
-                <i class="mdi mdi-gavel menu-icon"></i>
-                <span class="menu-title">Bidding</span>
-              </a>
-            </li>
 
-            <li class="nav-item">
-              <a href="products.php" class="nav-link">
-                <i class="mdi mdi-cube-outline menu-icon"></i>
-                <span class="menu-title">Products</span>
-                <i class="menu-arrow"></i>
-              </a>
-            </li>
-          </ul>
-
+        <div class="search-field-wrap">
+          <i class="mdi mdi-magnify" aria-hidden="true"></i>
+          <input type="search" id="auctionSearch" class="search-field" placeholder="Search items or categories..." aria-label="Search auctions" />
         </div>
-      </nav>
-    </div>
-    <!-- partial -->
+      </div>
 
-    <div class="container-fluid page-body-wrapper">
-      <div class="main-panel">
-        <div class="content-wrapper">
-          <div class="row">
-            <div class="col-sm-6 mb-4 mb-xl-0">
-              <div class="d-lg-flex align-items-center">
-                <div>
-                  <h3 class="text-dark font-weight-bold mb-2">Hi, welcome back!</h3>
+      <?php if (count($products) > 0): ?>
+        <div class="auction-grid" id="auctionGrid">
+          <?php foreach ($products as $idx => $row): ?>
+            <?php
+              $deadline_iso = date('c', strtotime($row['deadline']));
+              $search_blob = strtolower($row['product'] . ' ' . $row['category_name'] . ' ' . ($row['description'] ?? ''));
+            ?>
+            <article
+              class="auction-card reveal-stagger"
+              style="--stagger: <?= (int)$idx ?>;"
+              data-category="<?= e(strtolower($row['category_name'])) ?>"
+              data-search="<?= e($search_blob) ?>"
+            >
+              <div class="auction-card-media">
+                <img
+                  src="../backend/products/<?= e($row['image']) ?>"
+                  alt="<?= e($row['product']) ?>"
+                  referrerpolicy="no-referrer"
+                  onerror="this.parentElement.classList.add('is-fallback'); this.style.display='none';"
+                />
+                <div class="media-fallback" aria-hidden="true">
+                  <i class="mdi mdi-image-outline" style="font-size: 2rem;" aria-hidden="true"></i>
+                  <span><?= e($row['product']) ?></span>
                 </div>
               </div>
-            </div>
-          </div>
-          <div class="row mt-4">
-            <?php
-            $query = "
-                SELECT 
-                    p.*, 
-                    c.name AS category_name,
-                    -- Get the highest bid for each product, fallback to product price
-                    COALESCE(MAX(b.bid_price), p.price) AS display_price
-                FROM products p
-                JOIN categories c ON p.category_id = c.id
-                LEFT JOIN bids b ON b.product_id = p.id
-                WHERE p.deadline > NOW()
-                GROUP BY p.id
-                ORDER BY p.id DESC
-            ";
 
-            $products = mysqli_query($dbcon, $query);
+              <div class="auction-card-body">
+                <div class="auction-meta-line">
+                  <span><?= e($row['category_name']) ?></span>
+                  <span aria-hidden="true">&middot;</span>
+                  <span>Open Lot #<?= (int)$row['id'] ?></span>
+                </div>
 
-            // Check if there are any products
-            if (mysqli_num_rows($products) > 0) {
-                while ($row = mysqli_fetch_assoc($products)) {
-                    echo '
-                    <div class="col-lg-3 d-flex grid-margin stretch-card">
-                      <div class="card">
-                        <img src="../backend/products/' . htmlspecialchars($row['image']) . '" class="card-img-top p-3" alt="Item Image">
-                        <div class="card-body">
-                          <h5 class="card-title">' . htmlspecialchars($row['product']) . '</h5>
-                          <p class="card-text mb-1"><strong>Category:</strong> ' . htmlspecialchars($row['category_name']) . '</p>
-                          <p class="card-text mb-1"><strong>Price:</strong> $' . number_format($row['display_price'], 2) . '</p>
-                          
-                          <!-- Countdown -->
-                          <p class="card-text mb-3">
-                            <strong>Time Left:</strong> 
-                            <span class="countdown" data-deadline="' . $row['deadline'] . '"></span>
-                          </p>
+                <div>
+                  <h2 class="auction-title"><?= e($row['product']) ?></h2>
+                  <?php if (!empty($row['description'])): ?>
+                    <p class="auction-desc mt-1"><?= e($row['description']) ?></p>
+                  <?php endif; ?>
+                </div>
 
-                          <a href="place_bid.php?id=' . $row['id'] . '" class="btn btn-primary btn-sm w-100">Place Bid</a>
-                        </div>
-                      </div>
-                    </div>';
-                }
-            } else {
-                
-                echo '<div class="col-12 text-center">
-                  <img src="../images/no-data.webp" width="300" />
-                  <h5 class="text-muted mt-5">No products available at the moment.</h5>
-                </div>';
-            }
-            ?>
+                <div class="auction-pricing-row">
+                  <div>
+                    <span class="price-label">Current Price</span>
+                    <span class="price-value">₦<?= e(format_money($row['display_price'])) ?></span>
+                  </div>
+                  <div>
+                    <span class="price-label text-end">Time Left</span>
+                    <span class="countdown countdown-readout" data-deadline="<?= e($deadline_iso) ?>">--</span>
+                  </div>
+                </div>
 
-            </div>
+                <a href="place_bid.php?id=<?= (int)$row['id'] ?>" class="btn-primary-2026 w-100">
+                  <span>Place Bid</span>
+                  <i class="mdi mdi-arrow-right btn-arrow" aria-hidden="true"></i>
+                </a>
+              </div>
+            </article>
+          <?php endforeach; ?>
         </div>
-        <!-- content-wrapper ends -->
 
+        <div id="emptyFilterState" class="empty-state-panel mt-4" style="display: none;">
+          <h3 class="h5 fw-semibold mb-2">No matching auctions</h3>
+          <p class="text-muted mb-3">Try clearing your search term or selecting another category.</p>
+          <button type="button" class="btn-secondary-2026" id="resetFiltersBtn">Reset Filters</button>
+        </div>
+      <?php else: ?>
+        <div class="empty-state-panel reveal-panel">
+          <img src="../images/no-data.webp" width="220" alt="No active auctions" class="mb-3" style="opacity: 0.85;" />
+          <h2 class="h5 fw-semibold mb-2">No products available at the moment</h2>
+          <p class="text-muted mb-0">Check back soon for new auction listings.</p>
+        </div>
+      <?php endif; ?>
+    </main>
 
-      </div>
-    </div>
-    </div>
-
-    <!-- base:js (includes jQuery & Bootstrap 4 bundle in Kapella) -->
-    <script src="../vendors/base/vendor.bundle.base.js"></script>
-
-    <!-- inject:js -->
-    <script src="js/template.js"></script>
-
-    <!-- plugin js for this page -->
-    <script src="../vendors/chart.js/Chart.min.js"></script>
-    <script src="../vendors/progressbar.js/progressbar.min.js"></script>
-    <script src="../vendors/chartjs-plugin-datalabels/chartjs-plugin-datalabels.js"></script>
-    <script src="../vendors/justgage/raphael-2.1.4.min.js"></script>
-    <script src="../vendors/justgage/justgage.js"></script>
-    <script src="../js/jquery.cookie.js" type="text/javascript"></script>
-    <!-- Custom js for this page-->
-    <script src="../js/dashboard.js"></script>
-
-    <!-- Corrected script includes -->
-<script src="../vendors/base/vendor.bundle.base.js"></script>
-
-<!-- inject:js -->
-<script src="../js/template.js"></script>
-
-<!-- plugin js for this page -->
-<script src="../vendors/chart.js/Chart.min.js"></script>
-<script src="../vendors/progressbar.js/progressbar.min.js"></script>
-<script src="../vendors/chartjs-plugin-datalabels/chartjs-plugin-datalabels.js"></script>
-<script src="../vendors/justgage/raphael-2.1.4.min.js"></script>
-<script src="../vendors/justgage/justgage.js"></script>
-<script src="../js/jquery.cookie.js" type="text/javascript"></script>
-
-<!-- Custom js for this page-->
-<script src="../js/dashboard.js"></script>
-
-<!-- Mobile submenu toggling + Active nav -->
-  <script>
-    (function ($) {
-      function isMobile() { return window.innerWidth < 992; }
-
-      // Toggle submenus on mobile
-      $('.bottom-navbar .nav-item > .nav-link').on('click', function (e) {
-        var $submenu = $(this).next('.submenu');
-        if ($submenu.length && isMobile()) {
-          e.preventDefault();
-          $submenu.stop(true, true).slideToggle(150).toggleClass('show');
-        }
-      });
-
-      // Close collapsed nav after selecting link (mobile)
-      $('#navbarNavDropdown .nav-link[href]:not([href="#"])').on('click', function(){
-        if (isMobile()) {
-          $('#navbarNavDropdown').collapse('hide');
-        }
-      });
-
-      // Highlight active nav
-      var current = location.pathname.split("/").slice(-1)[0];
-      $('.page-navigation .nav-link').each(function () {
-        var link = $(this).attr('href');
-        if (link === current) {
-          $(this).closest('.nav-item').addClass('active');
-          $(this).parents('.submenu').addClass('show');
-        }
-      });
-    })(jQuery);
-  </script>
-    <script src="../js/preloader.js"></script>
-
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
     <script>
-function startCountdown() {
-  const timers = document.querySelectorAll(".countdown");
+      (function () {
+        var activeCategory = 'all';
+        var searchInput = document.getElementById('auctionSearch');
+        var filterTabs = document.querySelectorAll('.filter-tab');
+        var cards = document.querySelectorAll('#auctionGrid .auction-card');
+        var emptyState = document.getElementById('emptyFilterState');
+        var resetBtn = document.getElementById('resetFiltersBtn');
 
-  timers.forEach(timer => {
-    const deadline = new Date(timer.dataset.deadline).getTime();
+        function applyFilters() {
+          if (!cards.length) return;
+          var q = (searchInput ? searchInput.value : '').trim().toLowerCase();
+          var visibleCount = 0;
 
-    const interval = setInterval(() => {
-      const now = new Date().getTime();
-      const distance = deadline - now;
+          cards.forEach(function (card) {
+            var cat = card.dataset.category || '';
+            var text = card.dataset.search || '';
+            var matchCat = activeCategory === 'all' || cat === activeCategory;
+            var matchSearch = !q || text.indexOf(q) !== -1;
+            var show = matchCat && matchSearch;
+            card.style.display = show ? 'flex' : 'none';
+            if (show) visibleCount++;
+          });
 
-      if (distance <= 0) {
-        clearInterval(interval);
-        timer.innerHTML = "Expired";
-        return;
-      }
+          if (emptyState) {
+            emptyState.style.display = visibleCount === 0 ? 'block' : 'none';
+          }
+        }
 
-      const hours = Math.floor((distance % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
-      const minutes = Math.floor((distance % (1000 * 60 * 60)) / (1000 * 60));
-      const seconds = Math.floor((distance % (1000 * 60)) / 1000);
+        filterTabs.forEach(function (tab) {
+          tab.addEventListener('click', function () {
+            filterTabs.forEach(function (t) { t.classList.remove('is-active'); });
+            tab.classList.add('is-active');
+            activeCategory = tab.dataset.category || 'all';
+            applyFilters();
+            if (typeof window.animateAuctionGridFilter === 'function') {
+              window.animateAuctionGridFilter();
+            }
+          });
+        });
 
-      timer.innerHTML = `${hours}h ${minutes}m ${seconds}s`;
-    }, 1000);
-  });
-}
+        if (searchInput) {
+          searchInput.addEventListener('input', applyFilters);
+        }
 
-document.addEventListener("DOMContentLoaded", startCountdown);
-</script>
-
-
+        if (resetBtn) {
+          resetBtn.addEventListener('click', function () {
+            activeCategory = 'all';
+            if (searchInput) searchInput.value = '';
+            filterTabs.forEach(function (t, i) { t.classList.toggle('is-active', i === 0); });
+            applyFilters();
+            if (typeof window.animateAuctionGridFilter === 'function') {
+              window.animateAuctionGridFilter();
+            }
+          });
+        }
+      })();
+    </script>
   </body>
 </html>

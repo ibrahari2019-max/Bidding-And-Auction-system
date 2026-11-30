@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <title>Admin Dashboard — AuctionHub</title>
+    <%- include('../partials/head-2026', { assetPrefix: '../' }) %>
+  </head>
+  <body class="ui-2026">
+
+    <%- include('../partials/admin-nav', { activeNav: 'dashboard', admin, adminAvatar: adminPpic }) %>
+
+    <main class="page-shell">
+      <div class="page-header reveal-panel">
+        <div>
+          <p class="page-kicker">Administration / Overview</p>
+          <h1 class="page-title">Welcome back, <%= admin.username %></h1>
+          <p class="page-subtitle">Monitor active auctions, catalog totals, and bidder activity at a glance.</p>
+        </div>
+        <div class="d-flex gap-2">
+          <button type="button" class="btn-secondary-2026" onclick="window.print()">
+            <i class="mdi mdi-printer" aria-hidden="true"></i>
+            <span>Print Summary</span>
+          </button>
+          <a href="/backend/products.php" class="btn-primary-2026">
+            <i class="mdi mdi-plus" aria-hidden="true"></i>
+            <span>Add Product</span>
+          </a>
+        </div>
+      </div>
+
+      <section class="kpi-grid" aria-label="Key metrics">
+        <div class="kpi-card is-featured reveal-stagger" style="--stagger: 0;">
+          <p class="kpi-label">Highest Bid Amount</p>
+          <p class="kpi-value" data-countup><%= highestBid %></p>
+          <p class="kpi-foot"><%= bidDate ? 'Recorded ' + bidDate : 'No bids placed yet' %></p>
+        </div>
+
+        <div class="kpi-card reveal-stagger" style="--stagger: 1;">
+          <p class="kpi-label">Registered Users</p>
+          <p class="kpi-value" data-countup><%= totalUsers %></p>
+          <p class="kpi-foot">Verified bidder accounts</p>
+        </div>
+
+        <div class="kpi-card reveal-stagger" style="--stagger: 2;">
+          <p class="kpi-label">Categories</p>
+          <p class="kpi-value" data-countup><%= totalCategories %></p>
+          <p class="kpi-foot">Active catalog groups</p>
+        </div>
+
+        <div class="kpi-card reveal-stagger" style="--stagger: 3;">
+          <p class="kpi-label">Products</p>
+          <p class="kpi-value" data-countup><%= totalProducts %></p>
+          <p class="kpi-foot">Listed auction lots</p>
+        </div>
+      </section>
+
+      <section class="row g-4">
+        <div class="col-lg-8">
+          <div class="surface-card h-100 reveal-stagger" style="--stagger: 4;">
+            <h2 class="h5 fw-bold mb-1">Workspace Shortcuts</h2>
+            <p class="text-muted mb-4" style="font-size: 0.9rem;">Jump directly to management modules.</p>
+
+            <div class="row g-3">
+              <div class="col-sm-6">
+                <a href="/backend/categories.php" class="btn-secondary-2026 w-100 justify-content-between py-3">
+                  <span><i class="mdi mdi-view-list me-2" aria-hidden="true"></i>Manage Categories</span>
+                  <i class="mdi mdi-arrow-right" aria-hidden="true"></i>
+                </a>
+              </div>
+              <div class="col-sm-6">
+                <a href="/backend/products.php" class="btn-secondary-2026 w-100 justify-content-between py-3">
+                  <span><i class="mdi mdi-cube-outline me-2" aria-hidden="true"></i>Manage Products</span>
+                  <i class="mdi mdi-arrow-right" aria-hidden="true"></i>
+                </a>
+              </div>
+              <div class="col-sm-6">
+                <a href="/backend/bidding.php" class="btn-secondary-2026 w-100 justify-content-between py-3">
+                  <span><i class="mdi mdi-gavel me-2" aria-hidden="true"></i>View Auction Records</span>
+                  <i class="mdi mdi-arrow-right" aria-hidden="true"></i>
+                </a>
+              </div>
+              <div class="col-sm-6">
+                <a href="/backend/users.php" class="btn-secondary-2026 w-100 justify-content-between py-3">
+                  <span><i class="mdi mdi-account-group me-2" aria-hidden="true"></i>Registered Users</span>
+                  <i class="mdi mdi-arrow-right" aria-hidden="true"></i>
+                </a>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="col-lg-4">
+          <div class="surface-card h-100 d-flex flex-column justify-content-between reveal-stagger" style="--stagger: 5;">
+            <div class="d-flex align-items-center gap-3 mb-3">
+              <img src="<%= adminPpic %>" alt="<%= admin.username %>" style="width: 56px; height: 56px; border-radius: 50%; object-fit: cover; border: 1px solid var(--border-hairline);" onerror="this.src='../images/faces/face28.png'" />
+              <div>
+                <h2 class="h6 fw-bold mb-0"><%= admin.username %></h2>
+                <p class="text-muted mb-0" style="font-size: 0.85rem;"><%= admin.email %></p>
+              </div>
+            </div>
+            <p class="text-muted mb-4" style="font-size: 0.88rem;">
+              Keep auction listings current and update your administrator credentials anytime.
+            </p>
+            <a href="/backend/profile.php" class="btn-secondary-2026 w-100">Edit Admin Profile</a>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+  </body>
+</html>

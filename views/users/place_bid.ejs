@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <title>Place Bid — <%= product.product %></title>
+  <%- include('../partials/head-2026', { assetPrefix: '../' }) %>
+</head>
+<body class="ui-2026">
+<% if (msg === 'bid_too_low') { %>
+  <script>
+    iziToast.warning({
+      title: 'Invalid Bid',
+      message: 'Your bid must be higher than the current price of $<%= minBid %>.',
+      position: 'topRight'
+    });
+  </script>
+<% } else if (msg === 'error') { %>
+  <script>
+    iziToast.error({
+      title: 'Error',
+      message: 'Error recording your bid. Please try again.',
+      position: 'topRight'
+    });
+  </script>
+<% } %>
+
+  <%- include('../partials/user-nav', { activeNav: 'bidding', displayName: fullname !== 'Guest' ? fullname : null }) %>
+
+  <main class="page-shell">
+    <div class="mb-4 reveal-panel">
+      <a href="/users/dashboard.php" class="btn-secondary-2026">
+        <i class="mdi mdi-arrow-left" aria-hidden="true"></i>
+        <span>Back to Live Auctions</span>
+      </a>
+    </div>
+
+    <section class="bid-detail-card reveal-panel">
+      <div class="bid-gallery">
+        <img
+          src="../backend/products/<%= product.image %>"
+          alt="<%= product.product %>"
+          referrerpolicy="no-referrer"
+          onerror="this.parentElement.classList.add('is-fallback'); this.style.display='none';"
+        />
+        <div class="media-fallback" aria-hidden="true">
+          <i class="mdi mdi-image-outline" style="font-size: 2.5rem;" aria-hidden="true"></i>
+          <span><%= product.product %></span>
+        </div>
+      </div>
+
+      <div class="bid-module">
+        <div>
+          <p class="page-kicker">Lot #<%= product.id %> &middot; Live Bidding</p>
+          <h1 class="h2 fw-bold mb-2"><%= product.product %></h1>
+          <% if (product.description) { %>
+            <p class="text-muted mb-0" style="font-size: 0.95rem;"><%= product.description %></p>
+          <% } %>
+        </div>
+
+        <div class="bid-stat-strip">
+          <div>
+            <div class="bid-stat-label">Opening Price</div>
+            <div class="bid-stat-value">₦<%= formatMoney(product.price) %></div>
+          </div>
+          <div>
+            <div class="bid-stat-label">Current Highest Bid</div>
+            <div class="bid-stat-value" style="color: var(--accent);">₦<%= formatMoney(highestBid) %></div>
+          </div>
+        </div>
+
+        <div class="d-flex align-items-center justify-content-between" style="font-size: 0.875rem;">
+          <span class="text-muted">Time Remaining</span>
+          <span class="countdown font-mono-num fw-semibold" data-deadline="<%= product.deadline %>">--</span>
+        </div>
+
+        <form method="post" action="/users/place_bid.php" class="d-flex flex-column gap-3 mt-1">
+          <input type="hidden" name="product_id" value="<%= product.id %>">
+          <input type="hidden" name="product_name" value="<%= product.product %>">
+          <input type="hidden" name="fullname" value="<%= fullname %>">
+          <input type="hidden" name="email" value="<%= email %>">
+          <input type="hidden" name="phone" value="<%= phone %>">
+
+          <div>
+            <div class="d-flex align-items-center justify-content-between mb-2">
+              <label for="bidPriceInput" class="form-label-2026 mb-0">Your Bid Amount (₦)</label>
+              <span class="text-muted" style="font-size: 0.78rem;">Min: ₦<%= formatMoney(Number(highestBid) + 1) %></span>
+            </div>
+            <input
+              type="number"
+              id="bidPriceInput"
+              name="bid_price"
+              placeholder="Enter amount above ₦<%= formatMoney(highestBid) %>"
+              class="form-control-2026 font-mono-num"
+              step="0.01"
+              min="<%= (Number(highestBid) + 0.01).toFixed(2) %>"
+              required
+            >
+          </div>
+
+          <div class="quick-bid-row" aria-label="Quick bid increments">
+            <button type="button" class="quick-bid-btn" data-add="10">+$10</button>
+            <button type="button" class="quick-bid-btn" data-add="50">+$50</button>
+            <button type="button" class="quick-bid-btn" data-add="100">+$100</button>
+            <button type="button" class="quick-bid-btn" data-add="250">+$250</button>
+          </div>
+
+          <button type="submit" class="btn-primary-2026 w-100 mt-1" name="place_bid">
+            <span>Submit Bid</span>
+            <i class="mdi mdi-gavel btn-arrow" aria-hidden="true"></i>
+          </button>
+        </form>
+      </div>
+    </section>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+  <script>
+    (function () {
+      var basePrice = Number('<%= highestBid %>');
+      var input = document.getElementById('bidPriceInput');
+      document.querySelectorAll('.quick-bid-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var add = Number(btn.dataset.add || 0);
+          var nextVal = (basePrice + add).toFixed(2);
+          input.value = nextVal;
+          input.focus();
+        });
+      });
+    })();
+  </script>
+</body>
+</html>

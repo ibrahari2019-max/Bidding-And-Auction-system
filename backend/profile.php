@@ -1,192 +1,139 @@
 <?php
-include "../include/server.php";
-session_start(); 
+require_once __DIR__ . '/../include/server.php';
 
-// Redirect if user not logged in
-if (!isset($_SESSION['email']) || empty($_SESSION['email'])) {
-    header('Location: logout.php');
-    exit();
-}
+$admin = require_admin_session($conn);
 
-$userEmail = $_SESSION['email'];
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_admin'])) {
+    $username = trim($_POST['username'] ?? '') ?: $admin['username'];
+    $email = trim($_POST['email'] ?? '') ?: $admin['email'];
+    $password_new = trim($_POST['password'] ?? '');
+    $ppic = $admin['ppic'];
 
-// Handle update
-if (isset($_POST['update_admin'])) {
-    $username = mysqli_real_escape_string($dbcon, $_POST['username']);
-    $email    = mysqli_real_escape_string($dbcon, $_POST['email']);
-    $password = mysqli_real_escape_string($dbcon, $_POST['password']);
-
-    // Handle profile picture upload
-    $ppic_name = "";
-    if (isset($_FILES['ppic']) && $_FILES['ppic']['error'] == 0) {
-        $ext = pathinfo($_FILES['ppic']['name'], PATHINFO_EXTENSION);
-        $ppic_name = "admin_" . time() . "." . $ext;
-        move_uploaded_file($_FILES['ppic']['tmp_name'], "passport/" . $ppic_name);
+    if (!empty($_FILES['ppic']['name']) && $_FILES['ppic']['error'] === UPLOAD_ERR_OK) {
+        $upload_dir = __DIR__ . '/passport/';
+        if (!is_dir($upload_dir)) {
+            mkdir($upload_dir, 0777, true);
+        }
+        $ext = strtolower(pathinfo($_FILES['ppic']['name'], PATHINFO_EXTENSION)) ?: 'jpg';
+        $filename = 'admin_' . time() . '.' . $ext;
+        if (move_uploaded_file($_FILES['ppic']['tmp_name'], $upload_dir . $filename)) {
+            $ppic = $filename;
+        }
     }
 
-    // Build SQL query
-    $sql = "UPDATE admin SET 
-                username='$username',
-                email='$email',
-                password='$password'";
-
-    if (!empty($ppic_name)) {
-        $sql .= ", ppic='$ppic_name'";
+    if ($password_new !== '') {
+        $hashed = password_hash($password_new, PASSWORD_BCRYPT);
+        $upd = mysqli_prepare($conn, 'UPDATE admin SET username = ?, email = ?, password = ?, ppic = ? WHERE id = ?');
+        mysqli_stmt_bind_param($upd, 'ssssi', $username, $email, $hashed, $ppic, $admin['id']);
+    } else {
+        $upd = mysqli_prepare($conn, 'UPDATE admin SET username = ?, email = ?, ppic = ? WHERE id = ?');
+        mysqli_stmt_bind_param($upd, 'sssi', $username, $email, $ppic, $admin['id']);
     }
 
-    $sql .= " WHERE email='$userEmail'";
+    mysqli_stmt_execute($upd);
+    mysqli_stmt_close($upd);
 
-    if (mysqli_query($dbcon, $sql)) {
-    $userEmail = $email; // update session email if changed
-    echo "<script>
-            setTimeout(function(){ window.location.href = 'profile.php'; }, 1000); // reload after 1.5s
-          </script>";
-} else {
-    echo "";
-}
+    $_SESSION['admin_email'] = $email;
+    session_write_close();
+    header('Location: profile.php?msg=updated');
+    exit;
 }
 
-// Fetch admin record
-$query = mysqli_query($dbcon, "SELECT * FROM admin WHERE email='$userEmail' LIMIT 1");
-$admin = mysqli_fetch_assoc($query);
-$ppic = !empty($admin['ppic']) ? "passport/" . $admin['ppic'] : "../images/faces/default.png";
+$msg = $_GET['msg'] ?? null;
+$ppic = !empty($admin['ppic']) ? 'passport/' . $admin['ppic'] : '../images/faces/face28.png';
+$asset_prefix = '../';
+$active_nav = 'profile';
+$admin_avatar = $ppic;
 ?>
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Admin Profile</title>
-
-<link rel="stylesheet" href="../vendors/mdi/css/materialdesignicons.min.css">
-<link rel="stylesheet" href="../vendors/base/vendor.bundle.base.css">
-<link rel="stylesheet" href="../css/style.css">
-<link rel="shortcut icon" href="../images/favicon.png" />
-<link rel="stylesheet" href="../iziToast/css/iziToast.min.css">
-<script src="../iziToast/js/iziToast.min.js"></script>
-
-<style>
-  #preloader {
-    position: fixed; left: 0; top: 0; width: 100%; height: 100%; 
-    background-color: #fff; display: flex; justify-content: center; align-items: center; z-index: 9999;
-  }
-  .spinner-border { width: 3rem; height: 3rem; color: #007bff; }
-  .profile-card { text-align: center; padding: 30px; }
-  .profile-card img { border-radius: 50%; width: 180px; height: 180px; object-fit: cover; margin-bottom: 15px; }
-  .profile-info { text-align: left; margin-top: 20px; }
-  .profile-info h5 { color: #007bff; margin-bottom: 15px; }
-</style>
+  <title>Admin Profile — AuctionHub</title>
+  <?php include __DIR__ . '/../include/head-2026.php'; ?>
 </head>
-<body>
+<body class="ui-2026">
 
-<div id="preloader">
-  <div class="spinner-border" role="status"><span class="visually-hidden">Loading...</span></div>
-</div>
+<?php if ($msg === 'updated'): ?>
+  <script>iziToast.success({title:'Success', message:'Profile updated successfully!', position:'topRight'});</script>
+<?php endif; ?>
 
-<div class="container-scroller">
+  <?php include __DIR__ . '/../include/admin-nav.php'; ?>
 
-  <!-- Navbar -->
-  <div class="horizontal-menu">
-    <nav class="navbar top-navbar col-lg-12 col-12 p-0">
-      <div class="container-fluid">
-        <div class="navbar-menu-wrapper d-flex align-items-center justify-content-between">
-          <ul class="navbar-nav navbar-nav-left">
-            <li class="nav-item nav-search d-none d-lg-block ms-3">
-              <div class="input-group">
-                <div class="input-group-prepend">
-                  <span class="input-group-text" id="search"><i class="mdi mdi-magnify"></i></span>
-                </div>
-                <input type="text" class="form-control" placeholder="search" aria-label="search">
-              </div>
-            </li>  
-          </ul>
-          <div class="text-center navbar-brand-wrapper d-flex align-items-center justify-content-center">
-            <a class="navbar-brand brand-logo" href="dashboard.php"><img src="../images/logo/logo.png" alt="logo"/></a>
-            <a class="navbar-brand brand-logo-mini" href="dashboard.php"><img src="../images/logo-mini.svg" alt="logo"/></a>
-          </div>
-          <ul class="navbar-nav navbar-nav-right">
-            <li class="nav-item nav-profile dropdown">
-              <a class="nav-link" href="profile.php">
-                <span class="nav-profile-name"><?= htmlspecialchars($admin['username']) ?></span>
-                <img src="<?= $ppic ?>" alt="profile"/>
-              </a>
-            </li>
-            <div>
-              <a href="logout.php" class="nav-link btn"><i class="mdi mdi-power" style="font-size: xx-large;"></i></a>
-            </div>
-          </ul>
-        </div>
-      </div>
-    </nav>
-
-    <nav class="bottom-navbar">
-      <div class="container">
-        <ul class="nav page-navigation">
-          <li class="nav-item"><a class="nav-link" href="dashboard.php"><i class="mdi mdi-view-dashboard menu-icon"></i><span class="menu-title">Dashboard</span></a></li>
-          <li class="nav-item"><a class="nav-link" href="categories.php"><i class="mdi mdi-view-list menu-icon"></i><span class="menu-title">Categories</span></a></li>
-          <li class="nav-item"><a class="nav-link" href="products.php"><i class="mdi mdi-cube-outline menu-icon"></i><span class="menu-title">Products</span></a></li>
-          <li class="nav-item"><a class="nav-link" href="bidding.php"><i class="mdi mdi-gavel menu-icon"></i><span class="menu-title">Bidding</span></a></li>
-          <li class="nav-item"><a class="nav-link" href="users.php"><i class="mdi mdi-account-group menu-icon"></i><span class="menu-title">Users</span></a></li>
-        </ul>
-      </div>
-    </nav>
-  </div>
-
-  <!-- Profile Content -->
-  <form method="post" enctype="multipart/form-data">
-  <div class="container mt-5">
-    <div class="row justify-content-center">
-      <div class="col-md-10">
-        <div class="card shadow-lg border-0 rounded-4 p-4">
-          <div class="row g-4 align-items-center">
-            
-            <!-- Profile Image -->
-            <div class="col-md-4 text-center">
-              <img src="<?= $ppic ?>" alt="User Profile" class="img-fluid rounded-circle shadow">
-              <h4 class="mt-3 text-primary"><?= htmlspecialchars($admin['username']) ?></h4>
-              <p class="text-muted">Administrator</p>
-            </div>
-
-            <!-- Profile Info -->
-            <div class="col-md-8">
-              <h5 class="mb-3 text-secondary border-bottom pb-2">Profile Information</h5>
-              <div class="row">
-                <div class="col-md-12 mb-2">
-                  <strong>Username:</strong> 
-                  <input type="text" name="username" class="form-control" value="<?= htmlspecialchars($admin['username']) ?>">
-                </div>
-                <div class="col-md-6 mb-2">
-                  <strong>Email:</strong> 
-                  <input type="text" name="email" class="form-control" value="<?= htmlspecialchars($admin['email']) ?>">
-                </div>
-                <div class="col-md-6 mb-2">
-                  <strong>Password:</strong> 
-                  <input type="text" name="password" class="form-control" value="<?= htmlspecialchars($admin['password']) ?>">
-                </div>
-                <div class="col-md-12 mb-2">
-                  <strong>Change profile image:</strong> 
-                  <input type="file" name="ppic" class="form-control">
-                </div>
-              </div>
-
-              <div class="mt-4">
-                <button class="btn btn-primary" type="submit" name="update_admin">Update</button>
-                <a href="logout.php" class="btn btn-danger"><i class="mdi mdi-logout"></i> Logout</a>
-              </div>
-            </div>
-
-          </div>
-        </div>
+  <main class="page-shell">
+    <div class="page-header reveal-panel">
+      <div>
+        <p class="page-kicker">Administration / Account</p>
+        <h1 class="page-title">Admin Profile</h1>
+        <p class="page-subtitle">Update your display name, email, password, or profile portrait.</p>
       </div>
     </div>
-  </div>
-  </form>
 
-</div>
+    <form method="post" action="profile.php" enctype="multipart/form-data">
+      <div class="surface-card reveal-panel" style="max-width: 920px;">
+        <div class="row g-4 align-items-center">
+          <div class="col-md-4 text-center">
+            <img
+              id="profilePortraitPreview"
+              src="<?= e($ppic) ?>"
+              alt="Admin Profile"
+              class="rounded-circle"
+              style="width: 164px; height: 164px; object-fit: cover; border: 1px solid var(--border-hairline);"
+              onerror="this.src='../images/faces/face28.png'"
+            />
+            <h2 class="h5 fw-bold mt-3 mb-1"><?= e($admin['username']) ?></h2>
+            <p class="text-muted mb-0" style="font-size: 0.875rem;">Administrator</p>
+          </div>
 
-<script src="../vendors/base/vendor.bundle.base.js"></script>
-<script src="../js/template.js"></script>
-<script src="../js/preloader.js"></script>
+          <div class="col-md-8">
+            <h3 class="h6 fw-bold mb-3 pb-2" style="border-bottom: 1px solid var(--border-hairline);">Profile Information</h3>
+            <div class="row g-3">
+              <div class="col-12">
+                <label for="adminUsername" class="form-label-2026">Username</label>
+                <input type="text" id="adminUsername" name="username" class="form-control-2026" value="<?= e($admin['username']) ?>" required>
+              </div>
+              <div class="col-sm-6">
+                <label for="adminEmail" class="form-label-2026">Email</label>
+                <input type="email" id="adminEmail" name="email" class="form-control-2026" value="<?= e($admin['email']) ?>" required>
+              </div>
+              <div class="col-sm-6">
+                <label for="adminPassword" class="form-label-2026">New Password</label>
+                <input type="password" id="adminPassword" name="password" class="form-control-2026" placeholder="Leave blank to keep current">
+              </div>
+              <div class="col-12">
+                <label for="adminPpic" class="form-label-2026">Change Profile Image</label>
+                <input type="file" id="adminPpic" name="ppic" class="form-control-2026" accept="image/*">
+              </div>
+            </div>
+
+            <div class="d-flex flex-wrap gap-2 mt-4">
+              <button class="btn-primary-2026" type="submit" name="update_admin">
+                <span>Save Changes</span>
+                <i class="mdi mdi-check" aria-hidden="true"></i>
+              </button>
+              <a href="logout.php" class="btn-danger-soft py-2 px-3">
+                <i class="mdi mdi-logout" aria-hidden="true"></i>
+                <span>Logout</span>
+              </a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </form>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+  <script>
+    var ppicInput = document.getElementById('adminPpic');
+    var portrait = document.getElementById('profilePortraitPreview');
+    if (ppicInput && portrait) {
+      ppicInput.addEventListener('change', function () {
+        var file = ppicInput.files && ppicInput.files[0];
+        if (!file) return;
+        var reader = new FileReader();
+        reader.onload = function (e) { portrait.src = e.target.result; };
+        reader.readAsDataURL(file);
+      });
+    }
+  </script>
 </body>
 </html>

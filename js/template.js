@@ -109,18 +109,23 @@
         }
       }
     });
-    if ($.cookie('kapella-free-banner')!="true") {
-      document.querySelector('#proBanner').classList.add('d-flex');
+    var proBanner = document.querySelector('#proBanner');
+    var bannerClose = document.querySelector('#bannerClose');
+    if (proBanner) {
+      if ($.cookie('kapella-free-banner') != "true") {
+        proBanner.classList.add('d-flex');
+      } else {
+        proBanner.classList.add('d-none');
+      }
     }
-    else {
-      document.querySelector('#proBanner').classList.add('d-none');
+    if (bannerClose && proBanner) {
+      bannerClose.addEventListener('click', function() {
+        proBanner.classList.add('d-none');
+        proBanner.classList.remove('d-flex');
+        var date = new Date();
+        date.setTime(date.getTime() + 24 * 60 * 60 * 1000);
+        $.cookie('kapella-free-banner', "true", { expires: date });
+      });
     }
-    document.querySelector('#bannerClose').addEventListener('click',function() {
-      document.querySelector('#proBanner').classList.add('d-none');
-      document.querySelector('#proBanner').classList.remove('d-flex');
-      var date = new Date();
-      date.setTime(date.getTime() + 24 * 60 * 60 * 1000); 
-      $.cookie('kapella-free-banner', "true", { expires: date });
-    });
   });
 })(jQuery);

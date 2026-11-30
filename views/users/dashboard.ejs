@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <title>Live Auctions — AuctionHub</title>
+    <%- include('../partials/head-2026', { assetPrefix: '../' }) %>
+  </head>
+  <body class="ui-2026">
+    <% if (msg === 'bid_success') { %>
+      <script>
+        iziToast.success({
+          title: 'Bid Recorded',
+          message: 'Your bid of $<%= bidAmount %> has been recorded successfully!',
+          position: 'topRight'
+        });
+      </script>
+    <% } %>
+
+    <%- include('../partials/user-nav', { activeNav: 'bidding', displayName: user ? user.fullname : null }) %>
+
+    <main class="page-shell">
+      <div class="page-header reveal-panel">
+        <div>
+          <p class="page-kicker">Marketplace &middot; Active Listings</p>
+          <h1 class="page-title">
+            <%= user ? 'Welcome back, ' + user.fullname : 'Active Auctions' %>
+          </h1>
+          <p class="page-subtitle">Browse open listings, monitor remaining time, and place competitive offers.</p>
+        </div>
+        <a href="/users/products.php" class="btn-secondary-2026">
+          <i class="mdi mdi-trophy-outline" aria-hidden="true"></i>
+          <span>View My Leading Bids</span>
+        </a>
+      </div>
+
+      <%
+        const categorySet = Array.from(new Set(products.map(p => p.category_name)));
+      %>
+
+      <div class="catalog-toolbar reveal-panel">
+        <div class="filter-segments" role="tablist" aria-label="Filter auctions by category">
+          <button type="button" class="filter-tab is-active" data-category="all">All (<%= products.length %>)</button>
+          <% categorySet.forEach(function(cat) { %>
+            <button type="button" class="filter-tab" data-category="<%= cat.toLowerCase() %>"><%= cat %></button>
+          <% }); %>
+        </div>
+
+        <div class="search-field-wrap">
+          <i class="mdi mdi-magnify" aria-hidden="true"></i>
+          <input type="search" id="auctionSearch" class="search-field" placeholder="Search items or categories..." aria-label="Search auctions" />
+        </div>
+      </div>
+
+      <% if (products.length > 0) { %>
+        <div class="auction-grid" id="auctionGrid">
+          <% products.forEach(function(row, idx) { %>
+            <article
+              class="auction-card reveal-stagger"
+              style="--stagger: <%= idx %>;"
+              data-category="<%= (row.category_name || '').toLowerCase() %>"
+              data-search="<%= (row.product + ' ' + row.category_name + ' ' + (row.description || '')).toLowerCase() %>"
+            >
+              <div class="auction-card-media">
+                <img
+                  src="../backend/products/<%= row.image %>"
+                  alt="<%= row.product %>"
+                  referrerpolicy="no-referrer"
+                  onerror="this.parentElement.classList.add('is-fallback'); this.style.display='none';"
+                />
+                <div class="media-fallback" aria-hidden="true">
+                  <i class="mdi mdi-image-outline" style="font-size: 2rem;" aria-hidden="true"></i>
+                  <span><%= row.product %></span>
+                </div>
+              </div>
+
+              <div class="auction-card-body">
+                <div class="auction-meta-line">
+                  <span><%= row.category_name %></span>
+                  <span aria-hidden="true">&middot;</span>
+                  <span>Open Lot #<%= row.id %></span>
+                </div>
+
+                <div>
+                  <h2 class="auction-title"><%= row.product %></h2>
+                  <% if (row.description) { %>
+                    <p class="auction-desc mt-1"><%= row.description %></p>
+                  <% } %>
+                </div>
+
+                <div class="auction-pricing-row">
+                  <div>
+                    <span class="price-label">Current Price</span>
+                    <span class="price-value">₦<%= formatMoney(row.display_price) %></span>
+                  </div>
+                  <div>
+                    <span class="price-label text-end">Time Left</span>
+                    <span class="countdown countdown-readout" data-deadline="<%= row.deadline %>">--</span>
+                  </div>
+                </div>
+
+                <a href="place_bid.php?id=<%= row.id %>" class="btn-primary-2026 w-100">
+                  <span>Place Bid</span>
+                  <i class="mdi mdi-arrow-right btn-arrow" aria-hidden="true"></i>
+                </a>
+              </div>
+            </article>
+          <% }); %>
+        </div>
+
+        <div id="emptyFilterState" class="empty-state-panel mt-4" style="display: none;">
+          <h3 class="h5 fw-semibold mb-2">No matching auctions</h3>
+          <p class="text-muted mb-3">Try clearing your search term or selecting another category.</p>
+          <button type="button" class="btn-secondary-2026" id="resetFiltersBtn">Reset Filters</button>
+        </div>
+      <% } else { %>
+        <div class="empty-state-panel reveal-panel">
+          <img src="../images/no-data.webp" width="220" alt="No active auctions" class="mb-3" style="opacity: 0.85;" />
+          <h2 class="h5 fw-semibold mb-2">No products available at the moment</h2>
+          <p class="text-muted mb-0">Check back soon for new auction listings.</p>
+        </div>
+      <% } %>
+    </main>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+      (function () {
+        var activeCategory = 'all';
+        var searchInput = document.getElementById('auctionSearch');
+        var filterTabs = document.querySelectorAll('.filter-tab');
+        var cards = document.querySelectorAll('#auctionGrid .auction-card');
+        var emptyState = document.getElementById('emptyFilterState');
+        var resetBtn = document.getElementById('resetFiltersBtn');
+
+        function applyFilters() {
+          if (!cards.length) return;
+          var q = (searchInput ? searchInput.value : '').trim().toLowerCase();
+          var visibleCount = 0;
+
+          cards.forEach(function (card) {
+            var cat = card.dataset.category || '';
+            var text = card.dataset.search || '';
+            var matchCat = activeCategory === 'all' || cat === activeCategory;
+            var matchSearch = !q || text.indexOf(q) !== -1;
+            var show = matchCat && matchSearch;
+            card.style.display = show ? 'flex' : 'none';
+            if (show) visibleCount++;
+          });
+
+          if (emptyState) {
+            emptyState.style.display = visibleCount === 0 ? 'block' : 'none';
+          }
+        }
+
+        filterTabs.forEach(function (tab) {
+          tab.addEventListener('click', function () {
+            filterTabs.forEach(function (t) { t.classList.remove('is-active'); });
+            tab.classList.add('is-active');
+            activeCategory = tab.dataset.category || 'all';
+            applyFilters();
+            if (typeof window.animateAuctionGridFilter === 'function') {
+              window.animateAuctionGridFilter();
+            }
+          });
+        });
+
+        if (searchInput) {
+          searchInput.addEventListener('input', applyFilters);
+        }
+
+        if (resetBtn) {
+          resetBtn.addEventListener('click', function () {
+            activeCategory = 'all';
+            if (searchInput) searchInput.value = '';
+            filterTabs.forEach(function (t, i) { t.classList.toggle('is-active', i === 0); });
+            applyFilters();
+            if (typeof window.animateAuctionGridFilter === 'function') {
+              window.animateAuctionGridFilter();
+            }
+          });
+        }
+      })();
+    </script>
+  </body>
+</html>
